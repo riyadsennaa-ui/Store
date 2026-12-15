@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة إدارة المتجر</title>
+<meta name="claude:search" content="لوحة إدارة لمتجر إكسسوارات ملابس نساء: إضافة المنتوجات وتعديلها وحذفها، مع خيارات مفتوحة وكميات لكل تركيبة.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F1E7;--card:#FFFDF8;--ink:#1F2A24;--muted:#777E76;--accent:#2F6B4F;--danger:#B8483A;--line:#E2D9C6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17201B;--card:#1F2A24;--ink:#F1EDE3;--muted:#9AA39B;--accent:#6FBF97;--danger:#E0826C;--line:#33403A;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Kufi Arabic',system-ui,sans-serif;min-height:100vh;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px)}
+.wrap{max-width:720px;margin:0 auto;padding:20px 0 40px}
+h1{font-weight:800;font-size:24px;margin:8px 0 16px}
+h2{font-size:17px;font-weight:600;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+input,textarea{font:inherit;font-size:15px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+.opt{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:end;margin-bottom:10px}
+.btn{font:inherit;font-size:15px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.danger{color:var(--danger)}
+.btn.small{padding:6px 10px;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.stock{display:grid;grid-template-columns:1fr 110px;gap:8px 12px;align-items:center;margin-top:10px}
+.msg{font-size:14px;margin-top:10px;min-height:20px}
+.msg.err{color:var(--danger)}
+.msg.ok{color:var(--accent)}
+.prod{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.prod:first-child{border-top:none}
+.prod .info{flex:1;min-width:0}
+.prod .name{font-weight:600;overflow-wrap:anywhere}
+.prod .meta{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:20px 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:520px){.grid{grid-template-columns:1fr}.opt{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap" id="login">
+  <div class="card">
+    <h2>دخول الإدارة</h2>
+    <form id="loginForm" autocomplete="on">
+      <label for="lemail">الإيميل</label>
+      <input id="lemail" type="email" autocomplete="username">
+      <label for="lpw" style="margin-top:10px">كلمة السر</label>
+      <input id="lpw" type="password" autocomplete="current-password">
+      <button class="btn primary" type="submit" style="width:100%;margin-top:14px">دخول</button>
+      <div class="msg err" id="lmsg"></div>
+    </form>
+  </div>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <h1>لوحة إدارة المتجر</h1>
+
+  <div class="card">
+    <h2 id="formTitle">زيد منتوج جديد</h2>
+    <form id="form" autocomplete="off" novalidate>
+      <div class="grid">
+        <div>
+          <label for="name">اسم المنتوج</label>
+          <input id="name" maxlength="120">
+        </div>
+        <div>
+          <label for="price">الثمن (درهم)</label>
+          <input id="price" type="number" min="0" step="0.01" inputmode="decimal">
+        </div>
+        <div class="full">
+          <label for="image">رابط الصورة</label>
+          <input id="image" type="url" placeholder="https://...">
+        </div>
+        <div class="full">
+          <label for="description">الوصف</label>
+          <textarea id="description" maxlength="1000"></textarea>
+        </div>
+      </div>
+
+      <h2 style="margin-top:18px">الخيارات</h2>
+      <div id="options"></div>
+      <button class="btn small" type="button" id="addOption">+ زيد خيار</button>
+
+      <h2 style="margin-top:18px">الكمية لكل تركيبة</h2>
+      <div id="stock" class="stock"></div>
+
+      <div class="msg" id="msg"></div>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="save">حفظ المنتوج</button>
+        <button class="btn" type="button" id="cancel" hidden>إلغاء التعديل</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>المنتوجات</h2>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+/*LOGIC_START*/
+function combos(options) {
+  return options.reduce((acc, o) => acc.flatMap(c => o.values.map(v => [...c, v])), [[]]);
+}
+function keyOf(combo) { return combo.join("|"); }
+function syncStock(options, oldStock) {
+  const s = {};
+  for (const c of combos(options)) {
+    const k = keyOf(c);
+    s[k] = (oldStock && k in oldStock) ? oldStock[k] : 0;
+  }
+  return s;
+}
+function validate(draft) {
+  if (!draft.name.trim()) return "اكتب اسم المنتوج.";
+  if (draft.price === "" || isNaN(Number(draft.price)) || Number(draft.price) < 0) return "الثمن خاصو يكون رقم موجب.";
+  const names = draft.options.map(o => o.name.trim());
+  if (names.some(n => !n)) return "كل خيار خاصو اسم.";
+  if (new Set(names).size !== names.length) return "أسماء الخيارات خاصها تكون مختلفة.";
+  if (draft.options.some(o => o.values.length === 0)) return "كل خيار خاصو على الأقل قيمة واحدة.";
+  for (const k in draft.stock) {
+    const q = draft.stock[k];
+    if (!Number.isInteger(q) || q < 0) return "الكميات خاصها تكون أرقام صحيحة موجبة.";
+  }
+  return "";
+}
+/*LOGIC_END*/
+
+function load(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch (e) { return fallback; }
+}
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+const SB_URL = "https://jyaxahfalxyfaqmlcmpd.supabase.co";
+const SB_KEY = "sb_publishable_43-p9Ka7gueGRKl3UHAKqw_H0wum0jN";
+let session = null;
+let products = [];
+
+async function api(path, opts = {}) {
+  const token = session ? session.access_token : SB_KEY;
+  const res = await fetch(SB_URL + path, {
+    ...opts,
+    headers: { apikey: SB_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", ...(opts.headers || {}) }
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) {}
+  if (!res.ok) throw new Error((data && (data.message || data.msg || data.error_description)) || ("خطأ " + res.status));
+  return data;
+}
+
+async function signIn(email, password) {
+  const res = await fetch(SB_URL + "/auth/v1/token?grant_type=password", {
+    method: "POST",
+    headers: { apikey: SB_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error("الإيميل أو كلمة السر غالطين.");
+  return data;
+}
+
+async function loadProducts() {
+  products = await api("/rest/v1/products?select=*&order=name.asc");
+  renderList();
+}
+let draft = blankDraft();
+let editingId = null;
+let pendingDelete = null;
+
+function blankDraft() {
+  return { name: "", price: "", image: "", description: "", options: [], stock: { "": 0 } };
+}
+
+function setMsg(text, ok) {
+  const m = document.getElementById("msg");
+  m.textContent = text;
+  m.className = "msg " + (text ? (ok ? "ok" : "err") : "");
+}
+
+function renderOptions() {
+  document.getElementById("options").innerHTML = draft.options.map((o, i) => `
+    <div class="opt">
+      <div><label>اسم الخيار</label><input data-f="name" data-i="${i}" value="${esc(o.name)}" placeholder="مثلاً: المقاس"></div>
+      <div><label>القيم (مفصولة بفاصلة)</label><input data-f="values" data-i="${i}" value="${esc(o.values.join(", "))}" placeholder="مثلاً: S, M, L"></div>
+      <button class="btn small danger" type="button" data-rm="${i}" aria-label="حيد الخيار">حيد</button>
+    </div>`).join("");
+}
+
+function renderStock() {
+  const rows = combos(draft.options);
+  const el = document.getElementById("stock");
+  if (!rows.length) {
+    el.innerHTML = `<div class="full" style="color:var(--muted)">زيد خيار وقيمه باش تبان التركيبات.</div>`;
+    return;
+  }
+  el.innerHTML = rows.map(c => {
+    const k = keyOf(c);
+    const label = c.length ? c.join(" / ") : "بدون خيارات";
+    return `<span>${esc(label)}</span><input type="number" min="0" step="1" inputmode="numeric" data-stock="${esc(k)}" value="${draft.stock[k] ?? 0}">`;
+  }).join("");
+}
+
+function refreshDraftStock() {
+  draft.stock = syncStock(draft.options, draft.stock);
+  renderStock();
+}
+
+function renderList() {
+  const el = document.getElementById("list");
+  if (!products.length) { el.innerHTML = `<div class="empty">ما كاينش منتوجات بعد. زيد أول منتوج من فوق.</div>`; return; }
+  el.innerHTML = products.map(p => {
+    const total = Object.values(p.stock).reduce((a, b) => a + b, 0);
+    return `
+    <div class="prod">
+      <div class="info">
+        <div class="name">${esc(p.name)}</div>
+        <div class="meta">${Number(p.price).toFixed(2)} درهم · المخزون الكلي: ${total} · التركيبات: ${Object.keys(p.stock).length}</div>
+      </div>
+      <button class="btn small" type="button" data-edit="${p.id}">تعديل</button>
+      <button class="btn small danger" type="button" data-del="${p.id}">${pendingDelete === p.id ? "متأكد؟" : "حيد"}</button>
+    </div>`;
+  }).join("");
+}
+
+function fillForm(p) {
+  editingId = p ? p.id : null;
+  draft = p
+    ? { name: p.name, price: String(p.price), image: p.image || "", description: p.description || "",
+        options: p.options.map(o => ({ name: o.name, values: [...o.values] })), stock: { ...p.stock } }
+    : blankDraft();
+  document.getElementById("name").value = draft.name;
+  document.getElementById("price").value = draft.price;
+  document.getElementById("image").value = draft.image;
+  document.getElementById("description").value = draft.description;
+  document.getElementById("formTitle").textContent = p ? "تعديل المنتوج" : "زيد منتوج جديد";
+  document.getElementById("save").textContent = p ? "حفظ التعديل" : "حفظ المنتوج";
+  document.getElementById("cancel").hidden = !p;
+  renderOptions();
+  refreshDraftStock();
+  setMsg("");
+}
+
+// Basic fields
+["name", "price", "image", "description"].forEach(id => {
+  document.getElementById(id).addEventListener("input", e => { draft[id] = e.target.value; });
+});
+
+// Options editor
+document.getElementById("options").addEventListener("input", e => {
+  const i = Number(e.target.dataset.i);
+  const f = e.target.dataset.f;
+  if (f === "name") draft.options[i].name = e.target.value;
+  if (f === "values") {
+    draft.options[i].values = [...new Set(e.target.value.split(",").map(v => v.trim()).filter(Boolean))];
+  }
+  refreshDraftStock();
+});
+document.getElementById("options").addEventListener("click", e => {
+  const rm = e.target.closest("[data-rm]");
+  if (!rm) return;
+  draft.options.splice(Number(rm.dataset.rm), 1);
+  renderOptions();
+  refreshDraftStock();
+});
+document.getElementById("addOption").addEventListener("click", () => {
+  draft.options.push({ name: "", values: [] });
+  renderOptions();
+  refreshDraftStock();
+});
+
+// Stock inputs
+document.getElementById("stock").addEventListener("input", e => {
+  const k = e.target.dataset.stock;
+  if (k === undefined) return;
+  draft.stock[k] = e.target.value === "" ? NaN : Number(e.target.value);
+});
+
+// Save
+document.getElementById("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = validate(draft);
+  if (err) { setMsg(err, false); return; }
+  const record = {
+    id: editingId || newId(),
+    name: draft.name.trim(),
+    price: Number(draft.price),
+    image: draft.image.trim(),
+    description: draft.description.trim(),
+    options: draft.options.map(o => ({ name: o.name.trim(), values: o.values })),
+    stock: draft.stock
+  };
+  try {
+    if (editingId) {
+      const { id, ...fields } = record;
+      await api("/rest/v1/products?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(fields) });
+    } else {
+      await api("/rest/v1/products", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(record) });
+    }
+  } catch (err) { setMsg("ما تسجلش: " + err.message, false); return; }
+  const wasEditing = !!editingId;
+  await loadProducts();
+  fillForm(null);
+  setMsg(wasEditing ? "تم حفظ التعديل." : "تم زيد المنتوج.", true);
+  renderList();
+});
+
+document.getElementById("cancel").addEventListener("click", () => fillForm(null));
+
+// List actions
+document.getElementById("list").addEventListener("click", async e => {
+  const ed = e.target.closest("[data-edit]");
+  const dl = e.target.closest("[data-del]");
+  if (ed) {
+    const p = products.find(x => x.id === ed.dataset.edit);
+    if (p) { fillForm(p); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  }
+  if (dl) {
+    if (pendingDelete !== dl.dataset.del) { pendingDelete = dl.dataset.del; renderList(); return; }
+    pendingDelete = null;
+    try {
+      await api("/rest/v1/products?id=eq." + encodeURIComponent(dl.dataset.del), { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    } catch (err) { setMsg("ما تحيدش: " + err.message, false); return; }
+    await loadProducts();
+    if (editingId === dl.dataset.del) fillForm(null);
+    renderList();
+  }
+});
+
+document.getElementById("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const lmsg = document.getElementById("lmsg");
+  lmsg.textContent = "";
+  try {
+    session = await signIn(document.getElementById("lemail").value.trim(), document.getElementById("lpw").value);
+    await loadProducts();
+    document.getElementById("login").hidden = true;
+    document.getElementById("app").hidden = false;
+  } catch (err) {
+    lmsg.textContent = err.message;
+  }
+});
+
+fillForm(null);
+renderList();
+</script>
+</body>
+</html>
